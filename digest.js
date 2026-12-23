@@ -15,15 +15,17 @@ export const SOURCES = [
 
 const AI_WORDS = /\b(ai|artificial intelligence|machine learning|deep learning|neural networks?|llms?|(chat)?gpt|claude|gemini|openai|anthropic|deepmind|mistral|llama|hugging face|language models?|chatbots?|agi)\b/i;
 
+// Words to look for, points, and what the page calls it. Without a name, the word itself is shown: "OpenAI news".
 const TOPICS = [
-  [/\b(breakthrough|new model|state-of-the-art|human-level)s?\b/i, 8],
+  [/\bnew models?\b/i, 8, 'New model'],
+  [/\b(breakthrough|state-of-the-art|human-level)s?\b/i, 8, 'Breakthrough'],
   [/\b(chat)?gpt\b|\bclaude\b|\bgemini\b/i, 7],
   [/\bopenai\b|\banthropic\b|\bdeepmind\b/i, 6],
-  [/\bopen[- ](source|weights?)\b/i, 6],
-  [/\b(llm|language model)s?\b/i, 6],
-  [/\b(launche[sd]|release[sd]|unveil(s|ed)|debut(s|ed)|introduce[sd])\b/i, 5],
-  [/\b(agent|robot)s?\b|\bautonomous\b/i, 5],
-  [/\bresearch(ers)?\b|\breasoning\b|\bbenchmarks?\b/i, 4]
+  [/\bopen[- ](source|weights?)\b/i, 6, 'Open source'],
+  [/\b(llm|language model)s?\b/i, 6, 'Language models'],
+  [/\b(launche[sd]|release[sd]|unveil(s|ed)|debut(s|ed)|introduce[sd])\b/i, 5, 'New release'],
+  [/\b(agent|robot)s?\b|\bautonomous\b/i, 5, 'Agents and robots'],
+  [/\bresearch(ers)?\b|\breasoning\b|\bbenchmarks?\b/i, 4, 'Research']
 ];
 
 export function parseDate(text) {
@@ -32,12 +34,18 @@ export function parseDate(text) {
   return Date.parse(iso);
 }
 
+/** Removes newsletter adverts and the "[…]" that feeds put where they cut a text. */
+const cleanSummary = (text) => text.replace(/\s+/g, ' ').trim()
+  .replace(/^This (story|article) (originally|first) appeared in .{0,200}?sign up here\.\s*/i, '')
+  .replace(/\s*\[(…|\.{3})\]$/, '…')
+  .replace(/^(.{0,400})\s.*$/, (all, start) => all.length > 400 ? start.trimEnd() + '…' : all);
+
 export function readFeed(data, source, toText = (html) => html) {
   if (data?.status !== 'ok' || !Array.isArray(data.items)) throw new Error(`${source.name} sent no stories`);
   return data.items
     .map((item) => ({
       title: toText(item.title || '').trim(),
-      summary: toText(item.description || item.content || '').replace(/\s+/g, ' ').trim().slice(0, 400),
+      summary: cleanSummary(toText(item.description || item.content || '')),
       link: item.link || '',
       source: source.name,
       date: parseDate(item.pubDate || '')
@@ -46,16 +54,37 @@ export function readFeed(data, source, toText = (html) => html) {
     .filter((story) => !source.onlyAI || AI_WORDS.test(`${story.title} ${story.summary}`));
 }
 
+const topicPoints = ([words, points], story) =>
+  words.test(story.title) ? points : words.test(story.summary) ? points / 2 : 0;
+
 export function scoreStory(story, now = Date.now()) {
-  const topics = TOPICS.reduce((sum, [words, points]) =>
-    sum + (words.test(story.title) ? points : words.test(story.summary) ? points / 2 : 0), 0);
+  const topics = TOPICS.reduce((sum, topic) => sum + topicPoints(topic, story), 0);
   const days = Math.max(0, now - story.date) / DAY;
   return Math.round(topics + Math.max(0, 20 - days * 3));
 }
 
+/** Says why a story was picked: "New model, 1 day old". */
+export function reason(story, now = Date.now()) {
+  const points = TOPICS.map((topic) => topicPoints(topic, story));
+  const best = Math.max(...points);
+  const [words, , name] = TOPICS[points.indexOf(best)];
+  const topic = !best ? 'AI news' : name || `${`${story.title} ${story.summary}`.match(words)[0]} news`;
+  return `${topic}, ${age(story.date, now)}`;
+}
+
+function age(date, now) {
+  const hours = Math.floor((now - date) / 3_600_000);
+  if (hours < 1) return 'less than an hour old';
+  const [count, unit] = hours < 24 ? [hours, 'hour'] : [Math.floor(hours / 24), 'day'];
+  return `${count} ${unit}${count === 1 ? '' : 's'} old`;
+}
+
 const titleWords = (title) => new Set(title.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu));
 
-const SMALL_WORDS = new Set('the and but for you its new about after again against been before being could does from have into just more most over than that their them then there these they this what when where which while will with would your'.split(' '));
+const SMALL_WORDS = new Set(('the and but for you its new about after again against been before being could does from have into just more most over than that their them then there these they this what when where which while will with would your '
+  + 'monday tuesday wednesday thursday friday saturday sunday '
+  + 'january february march april may june july august september october november december '
+  + 'jan feb mar apr jun jul aug sep sept oct nov dec').split(' '));
 
 /** Names of people, products and companies. Headlines In This Style capitalise everything, so those are left out. */
 function names({ title, summary }) {
@@ -93,7 +122,7 @@ export function pickTop(stories, now = Date.now(), count = 3) {
 /** Returns { top, total, failed }, where failed lists the sources that did not answer. */
 export async function findStories(toText) {
   const results = await Promise.allSettled(SOURCES.map(async (source) => {
-    const response = await fetch(FEED_API + encodeURIComponent(source.url), { signal: AbortSignal.timeout(20_000) });
+    const response = await fetch(FEED_API + encodeURIComponent(source.url), { signal: AbortSignal.timeout(8_000) });
     if (!response.ok) throw new Error(`${source.name} answered ${response.status}`);
     return readFeed(await response.json(), source, toText);
   }));
@@ -124,6 +153,22 @@ export function cleanPost(text, story) {
   const post = text.trim().replace(/\*\*/g, '').replace(/\s*—\s*/g, ', ').replace(/\n{3,}/g, '\n\n');
   return `${post}\n\nSource: ${story.link}`;
 }
+
+/** A start for people without a key. The lines in [brackets] are for the writer to replace. */
+export function starterPost({ title, summary, source, link }) {
+  const sentences = summary.match(/^.{40,260}[.!?]["”’]?(?=\s|$)/)?.[0] || summary.replace(/^(.{200,}?)\s.*$/, '$1…');
+  return [
+    '[Your first line: what made you stop at this story?]',
+    `${source} reports: ${title}`,
+    sentences && `In their words: “${sentences}”`,
+    '[Why does this matter to you? One or two sentences.]',
+    '[A question for your readers.]',
+    `Source: ${link}`
+  ].filter(Boolean).join('\n\n');
+}
+
+/** How many [bracket lines] are still in the post. */
+export const gapsLeft = (post) => (post.match(/^\[.+\]$/gm) || []).length;
 
 const GROQ_ERRORS = {
   401: 'Groq did not accept this API key. Check the key and save it again.',
@@ -193,11 +238,4 @@ export async function findPhotos(story, apiKey, page = 1) {
   if (!Array.isArray(photos)) throw new Error('Pexels sent an answer that could not be read. Please try again.');
   if (!photos.length) throw new Error('Pexels has no more photos for this story.');
   return photos.map((photo) => ({ src: photo.src.large, alt: photo.alt || '', credit: `Photo by ${photo.photographer} on Pexels`, creditUrl: photo.url }));
-}
-
-export function timeAgo(date, now = Date.now()) {
-  const hours = Math.floor((now - date) / 3_600_000);
-  if (hours < 1) return 'Just now';
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
 }

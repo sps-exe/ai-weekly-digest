@@ -1,4 +1,4 @@
-import { SOURCES, findPhotos, findStories, linkedInUrl, timeAgo, writePost } from './digest.js';
+import { SOURCES, findPhotos, findStories, gapsLeft, linkedInUrl, reason, starterPost, writePost } from './digest.js';
 
 const $ = (id) => document.getElementById(id);
 const HOUR = 3_600_000;
@@ -74,20 +74,27 @@ function toast(message) {
 
 /* Stories */
 
-function renderStories() {
+// The blue pencil line. It is stretched around whatever headline it belongs to.
+const CIRCLE = '<svg class="circle" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M5 13C20 3 74-1 94 7C101 16 100 80 96 91C80 101 20 100 4 94C-1 84-1 24 3 11C12 4 34 2 52 5"/></svg>';
+
+function renderStories(byUser = false) {
   $('stories').replaceChildren(...digest.top.map((item, i) => {
-    const title = el('button', { type: 'button', className: 'ntitle', textContent: item.title, onclick: () => i !== digest.selected && selectStory(i) });
-    title.setAttribute('aria-pressed', i === digest.selected);
-    return el('article', { className: `news-card${i === digest.selected ? ' selected' : ''}` },
-      el('div', { className: 'rank-badge', textContent: i + 1 }),
-      el('div', { className: 'nbody' },
-        el('div', { className: 'nmeta' },
-          el('span', { className: 'src-tag', textContent: item.source }),
-          el('span', { textContent: timeAgo(item.date) }),
-          el('span', { className: 'nscore', textContent: `Score ${item.score}`, title: 'AI topics it mentions, plus how recent it is' })),
-        title,
-        el('p', { className: 'nsummary', textContent: item.summary }),
-        el('a', { className: 'nlink', href: item.link, target: '_blank', rel: 'noopener', textContent: 'Read the story' })));
+    const picked = i === digest.selected;
+    const headline = el('button', { type: 'button', className: 'headline', textContent: item.title, onclick: () => i !== digest.selected && selectStory(i, true) });
+    headline.setAttribute('aria-pressed', picked);
+    const head = el('h2', { className: 'head' }, headline);
+    if (picked) head.insertAdjacentHTML('beforeend', CIRCLE);
+    if (picked && byUser) head.lastChild.classList.add('drawn');
+    return el('article', { className: 'story' },
+      head,
+      el('p', { className: 'credit' }, el('b', { textContent: item.source }), el('br'), reason(item)),
+      item.summary ? el('p', { className: 'text', textContent: item.summary }) : '',
+      el('div', { className: 'links' },
+        picked
+          ? el('span', { className: 'picked', textContent: 'Your pick' })
+          : el('button', { type: 'button', className: 'plain', textContent: 'Write about this', ariaLabel: `Write about this: ${item.title}`, onclick: () => selectStory(i, true) }),
+        picked ? el('a', { className: 'picked to-post', href: '#column', textContent: 'Go to your post' }) : '',
+        el('a', { href: item.link, target: '_blank', rel: 'noopener', textContent: 'Read the story' })));
   }));
   $('status').textContent = digest.top.length
     ? `Picked from ${digest.total} stories by ${SOURCES.length - digest.failed.length} publishers, updated ${new Date(digest.time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`
@@ -126,12 +133,11 @@ async function loadStories() {
   }
 }
 
-function selectStory(index) {
-  const focused = document.activeElement?.classList.contains('ntitle');
+function selectStory(index, byUser = false) {
   digest.selected = index;
   saveDigest();
-  renderStories();
-  if (focused) $('stories').querySelectorAll('.ntitle')[index].focus();
+  renderStories(byUser);
+  if (byUser) $('stories').querySelectorAll('.headline')[index].focus({ preventScroll: true });
   showError('postError');
   renderPost();
   clearImages();
@@ -142,24 +148,46 @@ function selectStory(index) {
 /* Post */
 
 function renderPost() {
-  const busy = writing.has(story().link);
-  const post = getDraft(story().link);
-  $('post').value = post;
+  const { link } = story();
+  const busy = writing.has(link);
+  const draft = getDraft(link);
+  $('post').value = draft || (busy ? '' : starterPost(story()));
   $('post').readOnly = busy;
-  $('post').placeholder = busy ? 'Writing a draft…' : keys.groq
-    ? 'Write your post here, or press "Write a draft".'
-    : 'Write your post here, or add a free Groq key above to get a draft.';
-  $('write').textContent = busy ? 'Writing…' : post ? 'Write again' : 'Write a draft';
+  $('write').textContent = busy ? 'Writing…' : draft && keys.groq ? 'Write again' : 'Write with AI';
   $('write').disabled = busy;
+  $('undo').hidden = busy || !getDraft(`before ${link}`);
   renderActions();
 }
 
 function renderActions() {
   const post = $('post').value.trim();
   const ready = post && !writing.has(story().link);
+  const gaps = gapsLeft(post);
+  $('hint').textContent = !gaps ? '' : gaps === 1
+    ? 'One line in [brackets] still needs your own words. Click it and type.'
+    : `This is only a start. Click each of the ${gaps} lines in [brackets] and type your own words.`;
   $('copy').disabled = !ready;
   if (ready) $('linkedin').href = linkedInUrl(post);
   else $('linkedin').removeAttribute('href');
+}
+
+/** One click on a [bracket line] selects all of it, so typing replaces it. */
+function selectGap() {
+  const { value, selectionStart: at, selectionEnd } = $('post');
+  if (at !== selectionEnd) return;
+  const start = at ? value.lastIndexOf('\n', at - 1) + 1 : 0;
+  const end = (value + '\n').indexOf('\n', at);
+  if (gapsLeft(value.slice(start, end))) $('post').setSelectionRange(start, end);
+}
+
+/** Swaps the post with the one from before the last rewrite, so pressing it twice changes nothing. */
+function undoRewrite() {
+  const { link } = story();
+  const current = getDraft(link);
+  setDraft(link, getDraft(`before ${link}`));
+  setDraft(`before ${link}`, current);
+  renderPost();
+  toast('Swapped with your other version');
 }
 
 async function draftPost() {
@@ -168,7 +196,7 @@ async function draftPost() {
   if (!keys.groq) {
     $('keys').open = true;
     $('groqKey').focus();
-    showError('keyError', 'Add a Groq key first. It is free and needs no card.');
+    showError('keyError', 'To let AI write, add a Groq key first. It is free and needs no card.');
     return;
   }
   writing.add(target.link);
@@ -176,7 +204,9 @@ async function draftPost() {
   renderPost();
   let failure = '';
   try {
-    setDraft(target.link, await writePost(target, keys.groq));
+    const post = await writePost(target, keys.groq);
+    setDraft(`before ${target.link}`, getDraft(target.link));
+    setDraft(target.link, post);
   } catch (error) {
     failure = error.message;
   }
@@ -235,32 +265,30 @@ async function loadImages() {
 async function drawCover({ title, source }) {
   const canvas = el('canvas', { width: 1200, height: 627 });
   const ctx = canvas.getContext('2d');
-  await document.fonts.load('700 64px "Space Grotesk"').catch(() => {});
-  const background = ctx.createLinearGradient(0, 0, 1200, 627);
-  background.addColorStop(0, '#0a0f1e');
-  background.addColorStop(1, '#123a5c');
-  ctx.fillStyle = background;
+  const font = document.fonts.load('800 64px Newsreader').catch(() => {});
+  await Promise.race([font, new Promise((resolve) => setTimeout(resolve, 2000))]); // a slow font must not stop the cover
+  ctx.fillStyle = '#f6cfb6';
   ctx.fillRect(0, 0, 1200, 627);
-  ctx.fillStyle = '#00d4ff';
-  ctx.fillRect(80, 84, 72, 8);
+  ctx.fillStyle = '#17110d';
+  ctx.fillRect(80, 70, 1040, 8);
+  ctx.fillRect(80, 83, 1040, 2);
 
-  let size = 72;
+  let size = 92;
   let lines;
   do {
     size -= 4;
-    ctx.font = `700 ${size}px "Space Grotesk", system-ui, sans-serif`;
+    ctx.font = `800 ${size}px Newsreader, Georgia, serif`;
     lines = [''];
     for (const word of title.split(/\s+/)) {
       const longer = `${lines.at(-1)} ${word}`.trim();
       if (ctx.measureText(longer).width <= 1040) lines[lines.length - 1] = longer;
       else lines.push(word);
     }
-  } while (lines.length * size * 1.2 > 370 && size > 24);
-  ctx.fillStyle = '#f0f6ff';
-  lines.forEach((line, i) => ctx.fillText(line, 80, 130 + size + i * size * 1.2, 1040));
-  ctx.font = '600 28px Inter, system-ui, sans-serif';
-  ctx.fillStyle = '#9aaac4';
-  ctx.fillText(`Story by ${source}`, 80, 555);
+  } while (lines.length * size * 1.04 > 370 && size > 24);
+  lines.forEach((line, i) => ctx.fillText(line, 80, 110 + size + i * size * 1.04, 1040));
+  ctx.fillRect(80, 520, 1040, 2);
+  ctx.font = '600 30px Newsreader, Georgia, serif';
+  ctx.fillText(`Story by ${source}`, 80, 566);
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('This browser could not make the cover.');
@@ -278,7 +306,7 @@ function imageCard(image) {
       image.creditUrl
         ? el('a', { href: image.creditUrl, target: '_blank', rel: 'noopener', textContent: image.credit })
         : el('span', { textContent: image.credit }),
-      el('button', { type: 'button', className: 'btn btn-ghost btn-sm', textContent: 'Download', onclick: () => download(image) })));
+      el('button', { type: 'button', className: 'plain', textContent: 'Download', onclick: () => download(image) })));
 }
 
 async function download(image) {
@@ -305,7 +333,9 @@ function saveKeys(event) {
   showError('keyError', saved ? '' : 'This browser blocks storage, so the keys only work until you close the page.');
   if (saved) $('keys').open = false;
   toast(saved ? 'Keys saved in this browser' : 'Keys ready to use');
-  if (story()) selectStory(digest.selected);
+  if (!story()) return;
+  selectStory(digest.selected);
+  if (saved) $('column').scrollIntoView();
 }
 
 function clearKeys() {
@@ -321,6 +351,7 @@ function clearKeys() {
 /* Start */
 
 if (location.protocol.endsWith('extension:')) document.documentElement.classList.add('popup');
+$('today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 $('groqKey').value = keys.groq;
 $('pexelsKey').value = keys.pexels;
 $('keyForm').addEventListener('submit', saveKeys);
@@ -330,7 +361,9 @@ $('showKeys').addEventListener('change', (event) => {
 });
 $('refresh').addEventListener('click', loadStories);
 $('write').addEventListener('click', draftPost);
+$('undo').addEventListener('click', undoRewrite);
 $('copy').addEventListener('click', copyPost);
+$('post').addEventListener('click', selectGap);
 $('newImages').addEventListener('click', loadImages);
 $('post').addEventListener('input', () => {
   setDraft(story().link, $('post').value);
@@ -342,5 +375,9 @@ try {
   if (saved.top[saved.selected].link && Array.isArray(saved.failed)) digest = saved;
 } catch { /* nothing usable saved yet */ }
 
-if (digest.top.length && Date.now() - digest.time < HOUR) selectStory(digest.selected);
-else loadStories();
+if (digest.top.length && Date.now() - digest.time < HOUR) {
+  $('loading').hidden = true;
+  selectStory(digest.selected);
+} else {
+  loadStories();
+}
