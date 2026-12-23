@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { buildPrompt, cleanPost, findStories, gapsLeft, isSameStory, linkedInUrl, parseDate, photoSearch, pickTop, readFeed, reason, scoreStory, starterPost, writePost } from '../digest.js';
+import { buildPrompt, cleanPost, findStories, gapsLeft, isSameStory, linkedInUrl, parseDate, photoSearch, pickTop, readFeed, reason, scoreParts, scoreStory, starterPost, writePost } from '../digest.js';
 
 const NOW = Date.UTC(2026, 11, 23, 12);
 const HOUR = 3_600_000;
@@ -30,7 +30,7 @@ test('stories without a safe link, title or date are dropped', () => {
 test('ranking prefers recent and AI-heavy stories, and skips repeats and old ones', () => {
   assert.ok(scoreStory(story('OpenAI launches new model'), NOW) > scoreStory(story('Office party'), NOW));
   assert.ok(scoreStory(story('Same'), NOW) > scoreStory(story('Same', { date: NOW - 72 * HOUR }), NOW));
-  const top = pickTop([
+  const { top, how } = pickTop([
     story('OpenAI launches new reasoning model'),
     story('OpenAI launches its new reasoning model', { link: 'https://other.example' }),
     story('Claude released', { date: NOW - 8 * 24 * HOUR }),
@@ -39,6 +39,8 @@ test('ranking prefers recent and AI-heavy stories, and skips repeats and old one
   assert.equal(top.length, 3);
   assert.equal(top[0].title, 'OpenAI launches new reasoning model');
   assert.ok(!top.some((s) => /its new|Claude/.test(s.title)));
+  assert.deepEqual([how.old, how.repeats, how.lower], [1, 1, 1]);
+  assert.equal(how.left[0].same, 0, 'the repeat says which story it repeats');
   assert.equal(isSameStory(story('A b'), story('C d')), false);
 });
 
@@ -66,7 +68,9 @@ test('one feed failing or having no AI stories does not stop the others', async 
   assert.equal(total, 2);
   assert.equal(top.length, 2);
   globalThis.fetch = async () => { throw new TypeError('offline'); };
-  await assert.rejects(findStories(), /could not be loaded/);
+  await assert.rejects(findStories(), /Check your connection/);
+  globalThis.fetch = async () => new Response('', { status: 429 });
+  await assert.rejects(findStories(), /rss2json.*not answering/);
 });
 
 test('posts lose markdown and dashes, and end with the source', () => {
@@ -124,4 +128,11 @@ test('the starter uses only the story, and marks what the writer must add', () =
   assert.equal(gapsLeft(post), 3);
   assert.equal(gapsLeft(post.replace(/\[Your.*\]/, 'Bees can count.')), 2);
   assert.doesNotMatch(starterPost(story('No summary')), /In their words/);
+});
+
+test('the parts shown on the page add up to the score', () => {
+  const item = story('OpenAI launches new model', { date: NOW - 50 * HOUR, summary: 'Research with robots' });
+  const { topics, days, fresh } = scoreParts(item, NOW);
+  assert.deepEqual(topics.map(({ name, points }) => [name, points]), [['New model', 8], ['OpenAI news', 6], ['New release', 5], ['Agents and robots', 2.5], ['Research', 2]]);
+  assert.deepEqual([days, fresh, scoreStory(item, NOW)], [2.1, 13.7, 37.2]);
 });

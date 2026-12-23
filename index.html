@@ -57,6 +57,27 @@
       </div>
     </div>
 
+    <section class="how" id="how" aria-labelledby="howTitle" hidden>
+      <h2 id="howTitle">How the front page was chosen</h2>
+      <p>A story gets up to 20 points for being new, and loses 3 a day. Topics worth talking about add 4 to 8 points in the headline, or half in the summary.</p>
+      <p id="howCount"></p>
+      <div class="ledgers">
+        <div>
+          <h3>On the front page</h3>
+          <ol class="ledger" id="howTop"></ol>
+        </div>
+        <div id="howOut">
+          <h3>Left out</h3>
+          <ul class="ledger" id="howLeft"></ul>
+        </div>
+        <div>
+          <h3>Without the points</h3>
+          <p id="howNewest"></p>
+          <ul class="ledger" id="newest"></ul>
+        </div>
+      </div>
+    </section>
+
     <details id="keys">
       <summary>Let AI write the first draft (optional)</summary>
       <form id="keyForm">

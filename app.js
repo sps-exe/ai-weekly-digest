@@ -101,6 +101,37 @@ function renderStories(byUser = false) {
       + (digest.failed.length ? ` No answer from ${digest.failed.join(', ')}.` : '')
     : '';
   $('workspace').hidden = !digest.top.length;
+  renderHow();
+}
+
+const count = (number, one, many) => `${number} ${number === 1 ? one : many}`;
+
+/** One line of the sum: "8 for new model + 13.7 for being 2.1 days old". */
+const ledgerRow = ({ title, source, parts, score }, note = '') => el('li', {},
+  el('span', { className: 'ledger-title' }, title, ' ', el('span', { className: 'faded', textContent: source })),
+  el('b', { className: 'total', textContent: score }),
+  el('span', { className: 'sum' },
+    [...parts.topics.map(({ name, points }) => `${points} for ${name}`), `${parts.fresh} for being ${count(parts.days, 'day', 'days')} old`].join(' + '),
+    note && el('span', { className: 'verdict', textContent: note })));
+
+function renderHow() {
+  const { how, top, total } = digest;
+  $('how').hidden = !how; // front pages saved by an older version have no sums
+  if (!how) return;
+  $('howCount').textContent = `Of ${count(total, 'story', 'stories')}, ${how.old} ${how.old === 1 ? 'was' : 'were'} older than a week, ${how.repeats} repeated news already on the page, and ${how.lower} had fewer points.`;
+  $('howTop').replaceChildren(...top.map((item) => ledgerRow(item)));
+  const last = top.at(-1).score;
+  $('howLeft').replaceChildren(...how.left.map((item) => {
+    const missing = Math.round((last - item.score) * 10) / 10;
+    return ledgerRow(item, item.same >= 0 ? `Same news as number ${item.same + 1}` : missing ? `${missing} short of the front page` : 'As many points, but older');
+  }));
+  $('howOut').hidden = !how.left.length;
+  const links = new Set(top.map((item) => item.link));
+  const kept = how.newest.filter((item) => links.has(item.link)).length;
+  $('howNewest').textContent = kept === how.newest.length
+    ? 'A plain news feed shows the newest first. Today the newest are also the strongest, so you would get the same stories.'
+    : `A plain news feed shows the newest first. Today that gives you these, and ${kept ? `only ${kept} of them` : 'none of them'} made the front page.`;
+  $('newest').replaceChildren(...kept === how.newest.length ? [] : how.newest.map((item) => ledgerRow(item, links.has(item.link) ? 'On the front page' : item.parts.topics.length ? '' : 'New, but no strong topic')));
 }
 
 async function loadStories() {
@@ -110,11 +141,11 @@ async function loadStories() {
   $('loading').hidden = false;
   showError('newsError');
   try {
-    const { top, total, failed } = await findStories(toText);
+    const { top, how, total, failed } = await findStories(toText);
     if (!top.length) throw new Error('No AI stories from the last 7 days were found. Try again later.');
     const current = story()?.link;
     const index = top.findIndex((item) => item.link === current);
-    digest = { time: Date.now(), total, failed, top, selected: Math.max(0, index) };
+    digest = { time: Date.now(), total, failed, top, how, selected: Math.max(0, index) };
     removeOldDrafts();
     if (index >= 0 && !$('workspace').hidden) {
       saveDigest();

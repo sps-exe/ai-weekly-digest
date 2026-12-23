@@ -76,6 +76,20 @@ main { padding-top: 18px; }
 .picked, .hint { color: var(--pencil); font-weight: 600; }
 .to-post { display: none !important; }
 
+/* How the front page was chosen */
+.how { margin-top: 28px; padding-top: 16px; border-top: 5px solid var(--ink); }
+.how p { max-width: 64ch; margin-top: 8px; }
+.ledgers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 0 calc(var(--gap) * 1.5); }
+.how h3 { margin-top: 22px; font: 700 1.25rem/1.2 var(--serif); }
+.ledger { margin-top: 6px; list-style: none; counter-reset: place; border-top: 1px solid var(--ink); }
+.ledger li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 20px; padding-block: 9px; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+.ledger-title { font-weight: 600; line-height: 1.25; }
+ol.ledger .ledger-title::before { counter-increment: place; content: counter(place) '. '; }
+.faded { font-weight: 400; color: var(--faded); }
+.total { font-size: 1.5rem; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
+.sum { grid-column: 1 / -1; color: var(--faded); font-variant-numeric: lining-nums; }
+.verdict { display: block; color: var(--pencil); font-weight: 600; }
+
 /* Editor's column */
 .column { scroll-margin-top: 12px; }
 h2 { font: 700 2rem/1.05 var(--serif); letter-spacing: -.015em; }

@@ -57,18 +57,26 @@ export function readFeed(data, source, toText = (html) => html) {
 const topicPoints = ([words, points], story) =>
   words.test(story.title) ? points : words.test(story.summary) ? points / 2 : 0;
 
-export function scoreStory(story, now = Date.now()) {
-  const topics = TOPICS.reduce((sum, topic) => sum + topicPoints(topic, story), 0);
-  const days = Math.max(0, now - story.date) / DAY;
-  return Math.round(topics + Math.max(0, 20 - days * 3));
+const oneDecimal = (number) => Math.round(number * 10) / 10;
+const topicName = ([words, , name], { title, summary }) => name || `${`${title} ${summary}`.match(words)[0]} news`;
+
+/** The sum behind a story's place, in parts, so the page can show it. */
+export function scoreParts(story, now = Date.now()) {
+  const topics = TOPICS.map((topic) => ({ topic, points: topicPoints(topic, story) }))
+    .filter(({ points }) => points)
+    .map(({ topic, points }) => ({ name: topicName(topic, story), points }));
+  const days = oneDecimal(Math.max(0, now - story.date) / DAY);
+  return { topics, days, fresh: oneDecimal(Math.max(0, 20 - days * 3)) };
 }
+
+const scoreOf = ({ topics, fresh }) => oneDecimal(topics.reduce((sum, { points }) => sum + points, fresh));
+export const scoreStory = (story, now) => scoreOf(scoreParts(story, now));
 
 /** Says why a story was picked: "New model, 1 day old". */
 export function reason(story, now = Date.now()) {
   const points = TOPICS.map((topic) => topicPoints(topic, story));
   const best = Math.max(...points);
-  const [words, , name] = TOPICS[points.indexOf(best)];
-  const topic = !best ? 'AI news' : name || `${`${story.title} ${story.summary}`.match(words)[0]} news`;
+  const topic = best ? topicName(TOPICS[points.indexOf(best)], story) : 'AI news';
   return `${topic}, ${age(story.date, now)}`;
 }
 
@@ -106,30 +114,51 @@ export function isSameStory(a, b) {
   return shared > 0 && shared / new Set([...first, ...second]).size > 0.6;
 }
 
+/** Returns the top stories, and how they were chosen: what was too old, repeated, next in line, or just newest. */
 export function pickTop(stories, now = Date.now(), count = 3) {
   const ranked = stories
     .filter((story) => now - story.date < 7 * DAY)
-    .map((story) => ({ ...story, score: scoreStory(story, now) }))
+    .map((story) => ({ ...story, parts: scoreParts(story, now) }))
+    .map((story) => ({ ...story, score: scoreOf(story.parts) }))
     .sort((a, b) => b.score - a.score || b.date - a.date);
   const top = [];
+  const repeats = [];
+  const rest = [];
   for (const story of ranked) {
-    if (top.length === count) break;
-    if (!top.some((picked) => isSameStory(picked, story))) top.push(story);
+    const same = top.findIndex((picked) => isSameStory(picked, story));
+    if (same >= 0) repeats.push({ ...story, same });
+    else if (top.length < count) top.push(story);
+    else rest.push(story);
   }
-  return top;
+  const short = ({ title, source, link, parts, score, same }) => ({ title, source, link, parts, score, same });
+  const newest = [...ranked].sort((a, b) => b.date - a.date).slice(0, count);
+  return {
+    top,
+    how: {
+      old: stories.length - ranked.length,
+      repeats: repeats.length,
+      lower: rest.length,
+      left: [...repeats.slice(0, 2), ...rest.slice(0, 3)].sort((a, b) => b.score - a.score).map(short),
+      newest: newest.map(short)
+    }
+  };
 }
 
-/** Returns { top, total, failed }, where failed lists the sources that did not answer. */
+/** Returns { top, how, total, failed }, where failed lists the sources that did not answer. */
 export async function findStories(toText) {
   const results = await Promise.allSettled(SOURCES.map(async (source) => {
     const response = await fetch(FEED_API + encodeURIComponent(source.url), { signal: AbortSignal.timeout(8_000) });
-    if (!response.ok) throw new Error(`${source.name} answered ${response.status}`);
+    if (!response.ok) throw Object.assign(new Error(`${source.name} answered ${response.status}`), { status: response.status });
     return readFeed(await response.json(), source, toText);
   }));
   const failed = SOURCES.filter((_, i) => results[i].status === 'rejected').map((source) => source.name);
-  if (failed.length === SOURCES.length) throw new Error('The news could not be loaded. Check your connection, then press "Get the latest news".');
+  if (failed.length === SOURCES.length) {
+    throw new Error(results.some(({ reason: error }) => error instanceof TypeError)
+      ? 'The news could not be loaded, because rss2json, the service that hands over the feeds, could not be reached. Check your connection, then press "Get the latest news".'
+      : 'rss2json, the service that hands over the feeds, is not answering properly right now. Wait a few minutes, then press "Get the latest news".');
+  }
   const stories = results.flatMap((result) => result.value ?? []);
-  return { top: pickTop(stories), total: stories.length, failed };
+  return { ...pickTop(stories), total: stories.length, failed };
 }
 
 export function buildPrompt(story) {

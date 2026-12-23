@@ -20,8 +20,10 @@ For people who want to post about AI news but don't know what to pick or how to 
 ## How it works
 
 1. The browser gets four RSS feeds as JSON through [rss2json](https://rss2json.com): TechCrunch, MIT Technology Review, The Verge and The Hacker News.
-2. Each story starts with up to 20 points for being new and loses 3 per day. Topics such as a new model, open source or research add 4 to 8 points in the title, or half of that in the summary. The top three are shown.
+2. Each story starts with up to 20 points for being new and loses 3 per day. Topics such as a new model, open source or research add 4 to 8 points in the title, or half of that in the summary. The top three are shown. The page shows each sum, the stories that were left out and why, and what a plain newest-first list would have given you.
 3. The chosen title and summary go to `gpt-oss-120b` on [Groq](https://groq.com). If it is busy, the smaller `gpt-oss-20b` answers instead.
+
+![The points of the three stories on the front page, next to the stories that were left out and the newest three](docs/how.webp)
 
 A publisher that does not answer within 8 seconds is skipped.
 
