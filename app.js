@@ -75,7 +75,7 @@ function toast(message) {
 /* Stories */
 
 // The blue pencil line. It is stretched around whatever headline it belongs to.
-const CIRCLE = '<svg class="circle" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M5 13C20 3 74-1 94 7C101 16 100 80 96 91C80 101 20 100 4 94C-1 84-1 24 3 11C12 4 34 2 52 5"/></svg>';
+const CIRCLE = '<svg class="circle" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M.8 14C1 3 12 1.5 30 1.2C60 0 90 0 97.5 4C100.5 10 100 84 98.5 93C92 99.5 20 100 2 96C.3 88 .3 26 .9 9C2 1.5 22 1 46 3.5"/></svg>';
 
 function renderStories(byUser = false) {
   $('stories').replaceChildren(...digest.top.map((item, i) => {
@@ -273,7 +273,7 @@ async function drawCover({ title, source }) {
   ctx.fillRect(80, 70, 1040, 8);
   ctx.fillRect(80, 83, 1040, 2);
 
-  let size = 92;
+  let size = 120;
   let lines;
   do {
     size -= 4;

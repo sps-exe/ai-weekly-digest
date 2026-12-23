@@ -1,21 +1,18 @@
 # AI Weekly Digest
 
-Reads the week's AI news from four publishers, picks the three stories most worth talking about, and drafts a LinkedIn post about the one you choose.
+For people who want to post about AI news but don't know what to pick or how to start. It reads four publishers, picks three stories, and starts a LinkedIn post about the one you choose.
 
-**Try it: https://sps-exe.github.io/ai-weekly-digest/** (the news works without any key)
+**Try it: https://sps-exe.github.io/ai-weekly-digest/** (works without a key)
 
-![Three ranked AI stories on the left, and a LinkedIn post about the selected one on the right](docs/app.webp)
+![A salmon newspaper front page. The top AI story is circled in blue pencil, and a post about it is started in the Editor's column](docs/app.webp)
 
-*Real headlines from 23 December 2026. The post shown is a written sample.*
-
-## Why
-
-Posting about AI news regularly means finding a story worth sharing and then starting from a blank page. This does the searching and gives you a first draft to edit.
+*Real headlines from December 2026. The post is the starter you get without a key.*
 
 ## What it does
 
-- Ranks stories by topic and age, and removes repeats of the same story
-- Drafts a 100 to 150 word post that uses only the story's title and summary, and links the source
+- Ranks stories by topic and age, removes repeats, and says why each was picked, such as "New model, 1 day old"
+- Starts a post from the story's title, summary, publisher and link. Lines in [brackets] show where your own words go
+- With a free Groq key, AI writes a first draft instead. It is asked for 100 to 150 words, and to use only the title and summary. You can go back to your earlier version
 - Lets you edit the draft, then opens LinkedIn's post box with the text already in it. You press Post yourself
 - Finds a cover photo on Pexels, or makes a cover with the headline on it
 - Keeps your drafts in this browser for a week
@@ -26,13 +23,17 @@ Posting about AI news regularly means finding a story worth sharing and then sta
 2. Each story starts with up to 20 points for being new and loses 3 per day. Topics such as a new model, open source or research add 4 to 8 points in the title, or half of that in the summary. The top three are shown.
 3. The chosen title and summary go to `gpt-oss-120b` on [Groq](https://groq.com). If it is busy, the smaller `gpt-oss-20b` answers instead.
 
-There is no server and no build step. It is plain HTML, CSS and JavaScript.
+A publisher that does not answer within 8 seconds is skipped.
+
+There is no server. It is plain HTML, CSS and JavaScript. Before a deploy, `build.js` joins them into one file, so a browser never mixes an old file with a new one.
 
 | File | Purpose |
 | --- | --- |
-| `digest.js` | Feeds, ranking, prompts and the calls to Groq and Pexels |
+| `digest.js` | Feeds, ranking, the starter post, prompts and the calls to Groq and Pexels |
 | `app.js` | The page: showing stories, editing drafts, making covers, saving keys |
 | `manifest.json` | Lets the same page run as a browser extension |
+| `build.js` | Makes the single file for the website |
+| `fonts/` | Newsreader and Libre Caslon Condensed, both under the SIL Open Font License |
 | `tests/` | Tests for `digest.js` |
 
 ## Keys

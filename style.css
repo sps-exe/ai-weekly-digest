@@ -27,8 +27,8 @@ a { color: inherit; text-underline-offset: 3px; }
 
 /* Masthead */
 .masthead h1 {
-  padding-block: .1em .02em; text-align: center; white-space: nowrap; letter-spacing: -.015em;
-  font: 700 min(15vw, 176px)/.95 'Libre Caslon Condensed', 'Times New Roman', serif;
+  padding-block: .04em .2em; text-align: center; white-space: nowrap; letter-spacing: -.015em;
+  font: 700 min(13.1vw, 176px)/.95 'Libre Caslon Condensed', 'Times New Roman', serif;
 }
 .folio {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px 20px; padding-block: 5px;
@@ -56,11 +56,11 @@ main { padding-top: 18px; }
   display: block; width: 100%; text-align: left; text-wrap: balance; cursor: pointer; color: inherit; background: none; border: 0;
   font: 700 1.8rem/1.08 var(--serif); letter-spacing: -.012em;
 }
-.story:first-child .headline { font-size: clamp(2.5rem, 5.1vw, 4.9rem); font-weight: 800; line-height: .97; letter-spacing: -.028em; }
+.story:first-child .headline { font-size: clamp(2.5rem, 5.1vw, 4.4rem); font-weight: 800; line-height: .97; letter-spacing: -.028em; }
 .headline:hover { text-decoration: underline; text-decoration-color: var(--pencil); text-decoration-thickness: 3px; text-underline-offset: .1em; }
 [aria-pressed=true]:hover { text-decoration: none; }
 .circle {
-  position: absolute; inset: -11px -15px -12px; width: calc(100% + 30px); height: calc(100% + 23px);
+  position: absolute; inset: -15px -17px -15px; width: calc(100% + 34px); height: calc(100% + 30px);
   fill: none; stroke: var(--pencil); stroke-width: 3.5; stroke-linecap: round; opacity: .85; pointer-events: none;
 }
 .circle path { vector-effect: non-scaling-stroke; }
@@ -70,7 +70,7 @@ main { padding-top: 18px; }
 .credit b { color: var(--ink); }
 .text { margin-top: 8px; hyphens: auto; }
 .story:first-child .text { columns: 2 260px; column-gap: var(--gap); font-size: 1.12rem; }
-.story:first-child .text::first-letter { float: left; padding: .06em .07em 0 0; font-size: 3.5em; font-weight: 800; line-height: .74; }
+.story:first-child .text::first-letter { float: left; padding: .1em .07em 0 0; font-size: 5.2em; font-weight: 800; line-height: .72; }
 .links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 8px; }
 .links a, .links .picked { display: inline-flex; align-items: center; min-height: 40px; }
 .picked, .hint { color: var(--pencil); font-weight: 600; }
@@ -98,7 +98,7 @@ textarea { min-height: 300px; max-height: 80vh; field-sizing: content; resize: v
 .plain:hover { color: var(--pencil); }
 .plain:disabled, .btn:not([href]):not(button) { opacity: .55; pointer-events: none; text-decoration: none; }
 .picture { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--ink); }
-.picture h2 { font-size: 1.4rem; }
+.picture h2 { font-size: 1.4rem; margin-bottom: 4px; }
 .images:not(:empty) { display: grid; gap: 16px; margin-block: 12px 6px; }
 .img-card img { display: block; width: 100%; aspect-ratio: 1200 / 627; object-fit: cover; border: 1px solid var(--ink); }
 .img-card figcaption { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .94rem; }
@@ -129,13 +129,16 @@ footer { padding-block: 18px 26px; }
   .column { padding-top: 16px; border-top: 5px solid var(--ink); }
   .to-post { display: inline-flex !important; }
 }
-@media (max-width: 640px) {
+@media (max-width: 860px) {
   .folio { grid-template-columns: 1fr auto; }
   .motto { display: none; }
+}
+@media (max-width: 640px) {
+  .folio { font-size: .94rem; }
   .stories { grid-template-columns: minmax(0, 1fr); }
   .story:nth-child(3) { border-top: 1px solid var(--ink); }
   .story:nth-child(3)::before { display: none; }
-  .circle { inset: -9px -11px -10px; width: calc(100% + 22px); height: calc(100% + 19px); }
+  .circle { inset: -12px -12px -12px; width: calc(100% + 24px); height: calc(100% + 24px); }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
@@ -144,5 +147,5 @@ footer { padding-block: 18px 26px; }
 /* As an extension popup, which Chrome limits to 600px high */
 .popup { width: 420px; overflow-x: hidden; scrollbar-width: thin; }
 .popup body { width: 406px; min-height: 480px; margin: 0; font-size: 16px; } /* leaves room for the scrollbar */
-.popup .masthead h1 { font-size: 58px; }
+.popup .masthead h1 { font-size: 54px; }
 .popup .story:first-child .headline { font-size: 2rem; }

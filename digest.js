@@ -127,7 +127,7 @@ export async function findStories(toText) {
     return readFeed(await response.json(), source, toText);
   }));
   const failed = SOURCES.filter((_, i) => results[i].status === 'rejected').map((source) => source.name);
-  if (failed.length === SOURCES.length) throw new Error('The news could not be loaded. Check your connection and try again.');
+  if (failed.length === SOURCES.length) throw new Error('The news could not be loaded. Check your connection, then press "Get the latest news".');
   const stories = results.flatMap((result) => result.value ?? []);
   return { top: pickTop(stories), total: stories.length, failed };
 }
@@ -157,10 +157,11 @@ export function cleanPost(text, story) {
 /** A start for people without a key. The lines in [brackets] are for the writer to replace. */
 export function starterPost({ title, summary, source, link }) {
   const sentences = summary.match(/^.{40,260}[.!?]["”’]?(?=\s|$)/)?.[0] || summary.replace(/^(.{200,}?)\s.*$/, '$1…');
+  const quote = sentences.replace(/["“”]([^"“”]*)["“”]/g, '‘$1’'); // it goes inside double quotes
   return [
     '[Your first line: what made you stop at this story?]',
     `${source} reports: ${title}`,
-    sentences && `In their words: “${sentences}”`,
+    quote && `In their words: “${quote}”`,
     '[Why does this matter to you? One or two sentences.]',
     '[A question for your readers.]',
     `Source: ${link}`

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { buildPrompt, cleanPost, findStories, isSameStory, linkedInUrl, parseDate, photoSearch, pickTop, readFeed, scoreStory, writePost } from '../digest.js';
+import { buildPrompt, cleanPost, findStories, gapsLeft, isSameStory, linkedInUrl, parseDate, photoSearch, pickTop, readFeed, reason, scoreStory, starterPost, writePost } from '../digest.js';
 
 const NOW = Date.UTC(2026, 11, 23, 12);
 const HOUR = 3_600_000;
@@ -94,4 +94,34 @@ test('a busy model falls back to the second one, and unfinished posts are refuse
   await assert.rejects(writePost(story('T'), 'gsk_x'), /did not finish/);
   globalThis.fetch = async () => Response.json({}, { status: 401 });
   await assert.rejects(writePost(story('T'), 'gsk_x'), /did not accept this API key/);
+});
+
+test('stories that only share companies and a date stay separate', () => {
+  const chips = story('Nvidia opens a lab', { summary: 'Nvidia said on Monday, December 21 that OpenAI will rent it.' });
+  const lawsuit = story('Authors sue again', { summary: 'A judge told OpenAI on Monday to answer by December 30.' });
+  assert.equal(isSameStory(chips, lawsuit), false);
+});
+
+test('the reason for a pick is said in words', () => {
+  const words = (title, hours, summary) => reason(story(title, { date: NOW - hours * HOUR, summary }), NOW);
+  assert.equal(words('Anthropic debuts new models', 25, ''), 'New model, 1 day old');
+  assert.equal(words('OpenAI is hiring', 1, 'Research roles'), 'OpenAI news, 1 hour old');
+  assert.equal(words('Chip prices rise', 0.5, ''), 'AI news, less than an hour old');
+  assert.equal(words('Chip prices rise', 48, 'A robot did it'), 'Agents and robots, 2 days old');
+});
+
+test('feed adverts and cut marks are removed from summaries', () => {
+  const read = (description) => readFeed({ status: 'ok', items: [{ title: 'T', link: 'https://a.example', pubDate: '2026-12-22 10:00:00', description }] }, { name: 'X' })[0].summary;
+  assert.equal(read('This story originally appeared in The Algorithm, our newsletter. To get it first, sign up here. Bees learn. […]'), 'Bees learn.…');
+  assert.equal(read('word '.repeat(200)).length, 400);
+});
+
+test('the starter uses only the story, and marks what the writer must add', () => {
+  const post = starterPost(story('Bees learn', { summary: 'The "smart" bees of Oslo learned to count to 4.5 this week. The rest is cut off here and must not…' }));
+  assert.match(post, /^Test reports: Bees learn$/m);
+  assert.match(post, /^In their words: “The ‘smart’ bees of Oslo learned to count to 4\.5 this week\.”$/m);
+  assert.match(post, /\n\nSource: https:\/\/news\.example\/Bees%20learn$/);
+  assert.equal(gapsLeft(post), 3);
+  assert.equal(gapsLeft(post.replace(/\[Your.*\]/, 'Bees can count.')), 2);
+  assert.doesNotMatch(starterPost(story('No summary')), /In their words/);
 });
