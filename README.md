@@ -1,96 +1,67 @@
-# 🧠 AI Weekly Digest
+# AI Weekly Digest
 
-<div align="center">
-  <p><strong>Curate today's top AI news stories and generate a LinkedIn-ready post in seconds.</strong></p>
-  <p><em>100% free. No credit card. No server.</em></p>
-</div>
+Reads the week's AI news from four publishers, picks the three stories most worth talking about, and drafts a LinkedIn post about the one you choose.
 
-<div align="center">
-  <img src="https://img.shields.io/badge/Groq-Llama_3.3_70B-00d4ff?style=for-the-badge&logo=ai" alt="Groq" />
-  <img src="https://img.shields.io/badge/Images-Pexels_/_Pollinations.ai-6366f1?style=for-the-badge" alt="Images" />
-  <img src="https://img.shields.io/badge/Vanilla_JS-no_frameworks-22d3a5?style=for-the-badge&logo=javascript" alt="JS" />
-</div>
+**Try it: https://sps-exe.github.io/ai-weekly-digest/** (the news works without any key)
 
----
+![Three ranked AI stories on the left, and a LinkedIn post about the selected one on the right](docs/app.webp)
 
-## ✨ Features
+*Real headlines from 23 December 2026. The post shown is a written sample.*
 
-- **📡 Live RSS Aggregation**: Fetches the latest stories from top publishers (The Hacker News, The Algorithm, TechCrunch, AI News) via a robust **dual-proxy fallback system** (`rss2json` → `feed2json`).
-- **🧮 Smart Ranking**: Ranks articles based on 25+ AI keyword boosts and a 7-day recency decay, presenting you with the definitive **Top 3 Stories**.
-- **🔄 Interactive UI**: Click any of the Top 3 stories in the Chrome Extension to instantly swap the focus, re-generate the post, and fetch new images for that specific topic.
-- **🤖 Llama 3.3 Post Generation**: Uses Groq's lightning-fast API to write a 150-200 word, student-toned, engaging LinkedIn draft.
-- **🖼 Dynamic Images**: Pulls high-quality real photography via Pexels, with an automatic fallback to AI-generated images via Pollinations.ai.
-- **⚡ 1-Click LinkedIn Fill**: The Chrome extension automatically injects your draft into the LinkedIn composer. **You retain full control and click 'Post' yourself.**
+## Why
 
----
+Posting about AI news regularly means finding a story worth sharing and then starting from a blank page. This does the searching and gives you a first draft to edit.
 
-## 📁 Project Structure
+## What it does
 
-```text
-ai-weekly-digest/
-├── index.html            ← Standalone web app (open in any browser)
-├── build.py              ← Python script to auto-generate the Chrome Extension bundle
-├── .gitignore            ← Security first: prevents API keys from leaking
-├── README.md             ← You are here
-└── extension/            ← Generated Chrome Extension (Manifest V3)
-    ├── manifest.json
-    ├── popup.html
-    ├── popup.css
-    ├── popup.js
-    ├── content.js         ← LinkedIn composer integration script
-    ├── background.js      ← Service worker
-    └── icons/
-```
+- Ranks stories by topic and age, and removes repeats of the same story
+- Drafts a 100 to 150 word post that uses only the story's title and summary, and links the source
+- Lets you edit the draft, then opens LinkedIn's post box with the text already in it. You press Post yourself
+- Finds a cover photo on Pexels, or makes a cover with the headline on it
+- Keeps your drafts in this browser for a week
 
----
+## How it works
 
-## 🚀 Quick Start
+1. The browser gets four RSS feeds as JSON through [rss2json](https://rss2json.com): TechCrunch, MIT Technology Review, The Verge and The Hacker News.
+2. Each story starts with up to 20 points for being new and loses 3 per day. Topics such as a new model, open source or research add 4 to 8 points in the title, or half of that in the summary. The top three are shown.
+3. The chosen title and summary go to `gpt-oss-120b` on [Groq](https://groq.com). If it is busy, the smaller `gpt-oss-20b` answers instead.
 
-### Option A — Web App (Fastest)
-1. Open `index.html` in Chrome, Edge, Safari, or Firefox — no local server needed!
-2. Click the **⚙️ Settings** icon and enter your **Groq key** (`gsk_...`). Get one free at [console.groq.com](https://console.groq.com).
-3. Optionally add a **Pexels key** for real photos. Get one free at [pexels.com/api](https://www.pexels.com/api/).
-4. Click **Save & Load**! 
-5. Select a story, copy the post, and download your favorite image.
+There is no server and no build step. It is plain HTML, CSS and JavaScript.
 
-### Option B — Chrome Extension (Best Experience)
-1. Open Chrome and navigate to `chrome://extensions`.
-2. Enable **Developer mode** (toggle in the top-right corner).
-3. Click **Load unpacked** and select the `extension/` folder from this repository.
-4. Pin the 🧠 icon to your toolbar.
-5. Click it, enter your keys, and let the app curate your news.
-6. When you find a story you love, go to LinkedIn, click **⚡ Fill LinkedIn Draft**, and watch the magic happen!
+| File | Purpose |
+| --- | --- |
+| `digest.js` | Feeds, ranking, prompts and the calls to Groq and Pexels |
+| `app.js` | The page: showing stories, editing drafts, making covers, saving keys |
+| `manifest.json` | Lets the same page run as a browser extension |
+| `tests/` | Tests for `digest.js` |
 
----
+## Keys
 
-## 🔒 Security & Privacy First
+Both are free and optional. They are saved in your browser and sent only to the service they belong to.
 
-We take your API keys seriously:
-- **No Cloud Storage**: Keys are stored exclusively in your browser's local storage (`localStorage` / `chrome.storage.local`).
-- **No Tracking**: There is absolutely zero telemetry, tracking, or external server routing. Keys go directly from your browser to Groq/Pexels.
-- **Bulletproof `.gitignore`**: For developers utilizing a local `config.js` or `extension/config.js` to hardcode keys during testing, the `.gitignore` explicitly blocks these files. **Your keys will never accidentally leak to GitHub.**
+- [Groq](https://console.groq.com/keys) writes the drafts
+- [Pexels](https://www.pexels.com/api/) finds real photos
 
----
+## Use it as an extension
 
-## 🛠 For Developers
+1. Download this repository and unzip it.
+2. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
+3. Choose **Load unpacked** and select the folder.
 
-To modify the extension's behavior or UI, you only ever need to edit the root files (`index.html` or `build.py`). 
+## Run it locally
 
-Once you make changes, run the build script to automatically regenerate the `extension/` directory and all required icons:
+Needs [Node.js](https://nodejs.org) 20 or newer.
 
 ```bash
-python3 build.py
+git clone https://github.com/sps-exe/ai-weekly-digest.git
+cd ai-weekly-digest
+npx serve
 ```
-*(Requires Python 3.6+. Uses standard library only—no pip installs required).*
 
----
+Run the tests with `npm test`. They also run before every deploy.
 
-## ⚠️ LinkedIn Safety Note
+## Limits
 
-The Chrome extension uses DOM injection to **fill** your post draft, but it **never auto-posts**. You always review the text and click the "Post" button yourself. This complies with standard safe-automation practices, protecting your LinkedIn account from being flagged.
-
----
-
-## 📄 License
-
-MIT — Use freely, modify, learn, and share!
+- The draft is based on a short summary, not the full article, so read the story before you post.
+- Each feed returns its 10 newest stories, so a busy publisher may only cover the last day or two.
+- The LinkedIn link is not an official feature. If it stops working, use **Copy**.
