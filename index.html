@@ -3,90 +3,107 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI Weekly Digest</title>
-  <meta name="description" content="Finds this week's top AI stories and drafts a LinkedIn post about the one you pick.">
+  <title>AI Weekly Digest: pick an AI story, start a post</title>
+  <meta name="description" content="Three AI stories from this week worth posting about, and a LinkedIn post started for the one you pick.">
+  <meta name="theme-color" content="#f6cfb6">
   <link rel="icon" href="icons/icon48.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <header>
-    <div class="container header-inner">
-      <img src="icons/icon128.png" alt="" width="42" height="42">
-      <div>
-        <h1>AI Weekly Digest</h1>
-        <p>From AI news to a LinkedIn post</p>
-      </div>
-      <button type="button" class="btn btn-ghost btn-sm" id="refresh">Refresh</button>
+  <header class="masthead">
+    <h1>AI Weekly Digest</h1>
+    <div class="folio">
+      <span id="today"></span>
+      <span class="motto">Three AI stories worth posting about</span>
+      <button type="button" class="plain" id="refresh">Get the latest news</button>
     </div>
   </header>
 
-  <main class="container">
-    <details class="card" id="keys">
-      <summary>API keys (optional)</summary>
+  <main>
+    <p class="error" id="newsError" role="alert" hidden></p>
+    <p class="loading" id="loading" role="status">Reading this week's AI news. This takes a few seconds.</p>
+    <noscript><p class="error">This page needs JavaScript to fetch the news. Turn it on and reload.</p></noscript>
+
+    <div class="workspace" id="workspace" hidden>
+      <section class="news" aria-label="Stories">
+        <p class="lead-in">Pick a story by its headline. A post about it is started for you in the Editor's column.</p>
+        <div class="stories" id="stories"></div>
+        <p class="note" id="status"></p>
+      </section>
+
+      <div class="column" id="column">
+        <section>
+          <h2 id="postTitle">Editor's column</h2>
+          <p class="byline">Your LinkedIn post</p>
+          <textarea id="post" aria-labelledby="postTitle" aria-describedby="hint" rows="14" maxlength="3000" placeholder="Write your post here"></textarea>
+          <p class="hint" id="hint"></p>
+          <p class="error" id="postError" role="alert" hidden></p>
+          <div class="row">
+            <a class="btn" id="linkedin" target="_blank" rel="noopener">Open in LinkedIn</a>
+            <button type="button" class="plain" id="copy">Copy</button>
+            <button type="button" class="plain" id="write">Write with AI</button>
+            <button type="button" class="plain" id="undo" hidden>Undo</button>
+          </div>
+          <p class="note">Nothing is posted until you press Post on LinkedIn.</p>
+        </section>
+
+        <section class="picture">
+          <h2>Picture for the post</h2>
+          <p class="error" id="imageError" role="alert" hidden></p>
+          <div class="images" id="images"></div>
+          <button type="button" class="plain" id="newImages">Make a cover</button>
+        </section>
+      </div>
+    </div>
+
+    <section class="how" id="how" aria-labelledby="howTitle" hidden>
+      <h2 id="howTitle">How the front page was chosen</h2>
+      <p>A story gets up to 20 points for being new, and loses 3 a day. Topics worth talking about add 4 to 8 points in the headline, or half in the summary.</p>
+      <p id="howCount"></p>
+      <div class="ledgers">
+        <div>
+          <h3>On the front page</h3>
+          <ol class="ledger" id="howTop"></ol>
+        </div>
+        <div id="howOut">
+          <h3>Left out</h3>
+          <ul class="ledger" id="howLeft"></ul>
+        </div>
+        <div>
+          <h3>Without the points</h3>
+          <p id="howNewest"></p>
+          <ul class="ledger" id="newest"></ul>
+        </div>
+      </div>
+    </section>
+
+    <details id="keys">
+      <summary>Let AI write the first draft (optional)</summary>
       <form id="keyForm">
-        <p>Reading the news needs no key. Keys are saved only in this browser and sent only to the service they belong to.</p>
+        <p>For this you need a free key, a kind of password, from Groq. Keys are saved only in this browser and sent only to the service they belong to.</p>
         <div class="fields">
           <label>Groq key, writes the draft
             <input type="password" id="groqKey" placeholder="gsk_…" autocomplete="off" spellcheck="false">
             <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Get a free Groq key</a>
           </label>
-          <label>Pexels key, finds real photos (optional)
+          <label>Pexels key, finds real photos
             <input type="password" id="pexelsKey" autocomplete="off" spellcheck="false">
             <a href="https://www.pexels.com/api/" target="_blank" rel="noopener">Get a free Pexels key</a>
           </label>
         </div>
         <p class="error" id="keyError" role="alert" hidden></p>
         <div class="row">
-          <button class="btn btn-primary">Save keys</button>
-          <button type="button" class="btn btn-ghost" id="clearKeys">Remove keys</button>
+          <button class="btn">Save keys</button>
+          <button type="button" class="plain" id="clearKeys">Remove keys</button>
           <label class="check"><input type="checkbox" id="showKeys"> Show keys</label>
         </div>
       </form>
     </details>
-
-    <p class="error" id="newsError" role="alert" hidden></p>
-    <div class="loading" id="loading" role="status" hidden><span class="spinner"></span> Reading the news…</div>
-
-    <div class="workspace" id="workspace" hidden>
-      <section>
-        <h2>Top AI stories this week</h2>
-        <div class="stories" id="stories"></div>
-        <p class="note" id="status"></p>
-      </section>
-
-      <div>
-        <section class="card">
-          <div class="section-head">
-            <h2 id="postTitle">LinkedIn post</h2>
-            <button type="button" class="btn btn-ghost btn-sm" id="write">Write a draft</button>
-          </div>
-          <textarea id="post" aria-labelledby="postTitle" rows="13" maxlength="3000"></textarea>
-          <p class="error" id="postError" role="alert" hidden></p>
-          <div class="row">
-            <a class="btn btn-primary" id="linkedin" target="_blank" rel="noopener">Open in LinkedIn</a>
-            <button type="button" class="btn btn-ghost" id="copy">Copy</button>
-          </div>
-          <p class="note">AI can get details wrong, so check the draft against the story. Nothing is posted until you press Post on LinkedIn.</p>
-        </section>
-
-        <section class="card">
-          <div class="section-head">
-            <h2>Cover image</h2>
-            <button type="button" class="btn btn-ghost btn-sm" id="newImages">Make a cover</button>
-          </div>
-          <p class="error" id="imageError" role="alert" hidden></p>
-          <div class="images" id="images"></div>
-        </section>
-      </div>
-    </div>
   </main>
 
-  <footer class="container">
-    <a href="https://github.com/sps-exe/ai-weekly-digest">Source code</a>
+  <footer>
+    <a href="https://github.com/sps-exe/ai-weekly-digest">Source code on GitHub</a>
   </footer>
 
   <div id="toast" role="status"></div>

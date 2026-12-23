@@ -13,3 +13,6 @@ Thumbs.db
 secrets.json
 config.js
 extension/config.js
+
+# Built page
+dist/
